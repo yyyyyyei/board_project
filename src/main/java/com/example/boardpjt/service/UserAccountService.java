@@ -138,6 +138,10 @@ public class UserAccountService {
         //     .collect(Collectors.toList());
     }
 
+    public UserAccount findByUsername(String name) {
+        return userAccountRepository.findByUsername(name)
+                .orElseThrow();
+    }
     /**
      * 사용자를 강제 탈퇴(삭제)시키는 메서드 (관리자 전용 기능)
      * AdminController에서 관리자가 문제 사용자를 시스템에서 제거할 때 사용

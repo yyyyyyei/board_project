@@ -2,12 +2,15 @@ package com.example.boardpjt.controller;
 
 import com.example.boardpjt.model.dto.PostDTO;
 import com.example.boardpjt.model.entity.Post;
+import com.example.boardpjt.model.entity.UserAccount;
 import com.example.boardpjt.service.PostService;
 import com.example.boardpjt.service.UserAccountService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -40,21 +43,29 @@ public class PostController {
      * @return String - 렌더링할 템플릿 파일명 (templates/post/list.html)
      */
     @GetMapping // GET /posts 요청 처리
-    public String list(Model model) {
+    public String list(Model model,
+                       @RequestParam(defaultValue = "1") int page,
+                       @RequestParam(required = false) String keyword) {
+        if (!StringUtils.hasText(keyword)) {
+            keyword = "";
+        }
 
-        // === 게시물 데이터 조회 및 DTO 변환 ===
+        Page<Post> postPage = postService.findWithPagingAndSearch(keyword, page-1);
+        // 현재 페이지
+        model.addAttribute("currentPage", page);
+        // 전체 페이지
+        model.addAttribute("totalPages", postPage.getTotalPages());
+        // 전달할 게시물 데이터
         model.addAttribute("posts",
                 // 1단계: 모든 게시물 조회 (Post Entity 리스트)
-                postService.findAll()
-                        // 2단계: Stream API를 사용하여 Entity → DTO 변환
+                postPage.getContent() // list화
                         .stream().map(p -> new PostDTO.Response(
                                 p.getId(),                          // 게시물 ID
                                 p.getTitle(),                       // 제목
                                 p.getContent(),                     // 내용
-                                p.getAuthor().getUsername(),        // 작성자명 (UserAccount 연관관계)
+                                p.getAuthor().getUsername(),        // 작성자명
                                 p.getCreatedAt().toString()         // 작성일시 (문자열 변환)
                         ))
-                // 3단계: Stream을 List로 수집 (암시적으로 수행됨)
         );
 
         // === DTO 변환의 장점 ===
@@ -74,13 +85,24 @@ public class PostController {
      * @param model Spring MVC의 Model 객체 - 뷰에 데이터 전달
      * @return String - 렌더링할 템플릿 파일명 (templates/post/detail.html)
      */
+
+    private final UserAccountService userAccountService;
+
+
+
     @GetMapping("/{id}") // GET /posts/123 형태의 요청 처리
-    public String detail(@PathVariable Long id, Model model) {
+    public String detail(@PathVariable Long id, Model model,
+                         Authentication authentication) {
         // @PathVariable: URL 경로의 {id} 부분을 메서드 매개변수로 바인딩
 
         // === 개별 게시물 조회 ===
         // PostService를 통해 특정 ID의 게시물 조회
         // 존재하지 않는 ID인 경우 Service에서 예외 처리 필요
+        UserAccount userAccount = userAccountService.findByUsername(authentication.getName());
+        Post post = postService.findById(id);
+        boolean followCheck = post.getAuthor().getFollowers().contains(userAccount);
+
+        model.addAttribute("followCheck", followCheck);
         model.addAttribute("post", postService.findById(id));
 
         // === '내 게시물' 표시 방법 고려사항 ===
@@ -214,6 +236,30 @@ public class PostController {
         // 사용자에게 일관된 경험 제공
         return "redirect:/posts";
     }
+
+    @GetMapping("/{id}/edit")
+    // Model을 넣는 이유: 수정 전 값을 넣어두기 위해
+    public String editForm(@PathVariable Long id, Model model, Authentication authentication) {
+        Post post = postService.findById(id);
+        if (!post.getAuthor().getUsername().equals(authentication.getName())) {
+            return "redirect:/posts/" + id;
+        }
+        // form -> audit 관련 내용은 안적을거임
+        model.addAttribute("post", post); // 얜 뭐지
+        return "post/edit"; // templates/post/edit.html로 연결
+    }
+
+    @PostMapping("/{id}/edit")
+    public String edit(@PathVariable Long id, @ModelAttribute PostDTO.Request dto, Authentication authentication) {
+        dto.setUsername(authentication.getName());
+        try {
+            postService.updatePost(id, dto);
+        } catch (Exception e) {
+            return "redirect:/posts/" + id + "/edit";
+        }
+        return "redirect:/posts/";
+    }
+
 }
 
 // === 보안 고려사항 ===

@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * 사용자 계정 정보를 저장하는 JPA 엔티티 클래스
  * 데이터베이스의 user_account 테이블과 매핑되며, 사용자 인증 및 권한 관리에 사용
@@ -63,4 +66,43 @@ public class UserAccount {
     // - "ROLE_MODERATOR": 중간 관리자 권한
     // 주의: Spring Security는 역할명이 "ROLE_" 접두사로 시작하는 것을 권장
     private String role;
+
+    // 내가 팔로우한 사람들
+    @ManyToMany // 중게 테이블/엔티티를 구현하거나, ManyToMany 사용해서 구현
+    @JoinTable(
+            name = "user_follow", // 중간에 생길 가상의 테이블
+            // 현재 엔티티가 팔로우를 건 사람의 아이디: follower_id
+            joinColumns = @JoinColumn(name = "follower_id"),
+            // 현재 엔티티가 팔로워를 당한 사람들의 아이디: following_id
+            inverseJoinColumns = @JoinColumn(name = "following_id")
+    )
+    private Set<UserAccount> following;
+
+    // 나를 팔로우 한 사람들
+    @ManyToMany(mappedBy = "following")
+    private Set<UserAccount> followers = new HashSet<>();
+
+    // 1. 서로 팔로우를 한 경우
+    // 2. 한 쪽만 팔로우를 한 경우
+    // 3. 맞팔로우를 한 경우
+
+    public void follow(UserAccount target) {
+        // 이 엔티티가 target을 팔로우 -> 내가 팔로워 아이디
+        // 타겟이 팔로잉 아이디
+        following.add(target);
+        target.followers.add(this); // this: 현재 엔티티
+    }
+
+    public void unfollow(UserAccount target) {
+        following.remove(target);
+        target.followers.remove(this);
+    }
+
+    public int getFollowerCount() {
+        return followers.size();
+    }
+
+    public int getFollowingCount() {
+        return following.size();
+    }
 }

@@ -1,0 +1,40 @@
+# DB와의 연결 정보
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    # driver class name은 application에 default로 존재
+    # 만약 환경마다 쓰는 DB가 다르다면 구분해줘야함
+    # https://aiven.io 에서 정보 가져옴
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      username: ${REDIS_USERNAME}
+      password: ${REDIS_PASSWORD}
+      ssl:
+        enabled: true
+  jpa:
+    hibernate:
+      # 알아서 테이블을 생성하는데 강제로 지우진 않음
+      ddl-auto: validate
+
+# 임의로 강제로 넣고 @Value로 읽어들이는 것
+# 노출되면 안되므로 appilcation-dev.yml에 씀
+jwt:
+  # https://jwtsecrets.com
+  # @Value(${jwt.secret})
+  secret: ${JWT_SECRET}
+  expiry: # 만료
+    # ms 로 표현
+    # 60 * 60
+    # @Value(${jwt.expiry.access})
+    access: 60000
+    # 24 * 60 * 60
+    # @Value(${jwt.expiry.refresh})
+    refresh: 8640000

@@ -6,6 +6,9 @@ import com.example.boardpjt.model.entity.UserAccount;
 import com.example.boardpjt.model.repository.PostRepository;
 import com.example.boardpjt.model.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +37,16 @@ public class PostService {
     public List<Post> findAll() {
         return postRepository.findAll();
     }
+
+    // 2-1-2. paging & search
+    @Transactional(readOnly = true)
+    public Page<Post> findWithPagingAndSearch(String keyword, int page) {
+        // 키워드 구현은 쫌 이따..
+        // TODO: keyword
+        Pageable pageable = PageRequest.of(page, 5);
+        return postRepository.findByTitleContainingOrContentContainingOrderByCreatedAtDesc(keyword, keyword, pageable);
+    }
+
     // 2-2. findOne (byId...)
     @Transactional(readOnly = true)
     public Post findById(Long id) {
@@ -51,6 +64,18 @@ public class PostService {
 
     // -------------------------
     // 3. update
+    @Transactional
+    public void updatePost(Long id, PostDTO.Request dto) {
+        Post post = findById(id);
+        if (!post.getAuthor().getUsername().equals(dto.getUsername())) {
+            // 작성자와 수정하려는 자가 다르다면
+            throw new SecurityException("작성자만 수정 가능");
+        }
+        post.setTitle(dto.getTitle());
+        post.setContent(dto.getContent());
+        postRepository.save(post);
+    }
+
     // 4. delete v
 
     // 페이징, 검색 쿼리 -> 내일 오전

@@ -26,6 +26,19 @@
             | <a th:href="@{'/posts/' + ${p.id}}">자세히 보기</a>
         </li>
     </ul>
+    <!-- 페이징 처리 -->
+    <section>
+        <span th:each="i : ${#numbers.sequence(1, totalPages)}">
+            <a th:if="${i != currentPage}" th:href="@{/posts?page={id}(id=${i})}" th:text="${i}"></a>
+            <!-- 현재 페이지 볼드체로 표현 -->
+            <strong><a th:if="${i == currentPage}" th:href="@{/posts?page={id}(id=${i})}" th:text="${i}"></a></strong>
+        </span>
+    </section>
+    <!-- 검색 -->
+    <form th:action="@{/posts}">
+        <input name="keyword" placeholder="검색어를 입력하세요">
+        <button>검색</button>
+    </form>
 </section>
 
 </body>
